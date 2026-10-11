@@ -13,10 +13,10 @@ services:
       - agent-data:/data/agents
       - agent-config:/home/node/.config
       - agent-opencode:/home/node/.opencode
-      - agent-openchamber:/home/node/.openchamber
       - agent-playwright:/home/node/.cache/ms-playwright
       - /run/media/iboss/udata/dev/laravel/lotmonitor.loc:/var/www/lotmonitor.loc
       - /run/media/iboss/udata/dev/laravel/chatter.loc:/var/www/chatter.loc
+      - /run/media/iboss/udata/dev/laravel/bk.loc:/var/www/bk.loc
       - /run/media/iboss/udata/dev/php/bx24.loc:/var/www/bx24.loc
       - /run/media/iboss/udata/dev/php/bxapps:/var/www/bxapps
       - /run/media/iboss/udata/dev/php/line24:/var/www/line24
@@ -25,12 +25,10 @@ services:
     environment:
       - OPENCLAW_API_KEY=${OPENCLAW_API_KEY}
       - OPENCODE_API_KEY=${OPENCODE_API_KEY}
-      - OPENCHAMBER_UI_PASSWORD=${OPENCHAMBER_UI_PASSWORD}
       - HOME=/home/node
 
 volumes:
   agent-data:
   agent-config:
   agent-opencode:
-  agent-openchamber:
   agent-playwright:

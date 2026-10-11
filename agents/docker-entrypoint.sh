@@ -5,43 +5,64 @@ USER_NAME=node
 USER_ID=1000
 USER_GROUP=1000
 
+export HOME=/home/node
+# opencode живёт в ~/.opencode/bin (named-volume agent-opencode) — этот же путь
+# обязан быть в PATH, иначе `opencode` резолвится в несуществующий
+# /usr/local/bin/opencode и `opencode serve` не стартует.
+export PATH=/home/node/.opencode/bin:$PATH
+
 # === Fix ownership of $HOME state volumes ===
-# Volumes (agent-config / agent-opencode / agent-openchamber) may have been
-# populated by root (e.g. during a first `docker compose up` before the
-# unprivileged user took effect). Re-own them to the runtime user so the
-# agent tools can create their config/run dirs.
+# Volumes (agent-config / agent-opencode) may have been populated by root
+# (e.g. during a first `docker compose up` before the unprivileged user took
+# effect, or via `docker exec` от root с HOME=/home/node). Re-own them to the
+# runtime user so the agent tools can create their config/run dirs and npm
+# (кеш в ~/.npm) не падал с EACCES.
 # NOTE: these are PODMAN/Docker named volumes, NOT host bind mounts, so
 # chowning does not affect the host user (iboss). Host bind mounts under
 # /var/www are left untouched.
 chown -R "${USER_ID}:${USER_GROUP}" \
     /home/node/.config \
     /home/node/.opencode \
-    /home/node/.openchamber \
     /home/node/.cache \
     /home/node/.local \
+    /home/node/.npm \
     2>/dev/null || true
 
-# Make the OpenCode binary replaceable at runtime: opencode self-upgrades by
-# overwriting its own binary, but this container runs opencode as "node"
-# (uid 1000) while the binary is installed under root-owned /usr/local/lib.
-chown -R "${USER_ID}:${USER_GROUP}" \
-    /usr/local/lib/opencode \
-    2>/dev/null || true
+# === OpenCode binary guard ===
+# Бинарник ставится официальным скриптом в ~/.opencode/bin — туда же пишет
+# `opencode upgrade`. Если том пуст (например, удаляли/пересоздавали volume),
+# доставляем OpenCode на лету от node, иначе в контейнере нечем его обновить.
+if [ ! -x /home/node/.opencode/bin/opencode ]; then
+    echo "opencode: binary not found in /home/node/.opencode/bin, installing..." >&2
+    if curl -fsSL https://opencode.ai/install -o /tmp/opencode-install.sh; then
+        setpriv --reuid="${USER_ID}" --regid="${USER_GROUP}" --init-groups \
+            bash /tmp/opencode-install.sh >&2 || true
+    fi
+    rm -f /tmp/opencode-install.sh
+    chown -R "${USER_ID}:${USER_GROUP}" /home/node/.opencode 2>/dev/null || true
+fi
+
+# Бинарник opencode намеренно НЕ лежит в /usr/local/lib/opencode: там его
+# нельзя было обновить (метод обновления определяется по process.execPath,
+# он должен содержать ".opencode/bin"). См. комментарий в Dockerfile.
+
+# === Патч web-UI: разрешить вложение бинарных документов (xlsx/docx/…) ===
+# opencode фильтрует вложения в чат белым списком (картинки/PDF/текст) прямо
+# во встроенном JS-бандле. Скрипт правит бинарник строго в ту же длину в
+# байтах (смещения bun не сдвигаются), идемпотентен и при изменении раскладки
+# бандла в новой версии выходит без правок. Перезапуск (в т.ч. после
+# `opencode upgrade`, который перезаписывает бинарник) применит патч заново.
+if [ -f /usr/local/bin/patch-opencode-upload.js ] && [ -x /home/node/.opencode/bin/opencode ]; then
+    setpriv --reuid="${USER_ID}" --regid="${USER_GROUP}" --init-groups \
+        node /usr/local/bin/patch-opencode-upload.js /home/node/.opencode/bin/opencode >&2 || true
+fi
 
 # Fix Playwright sandbox: chrome_sandbox needs root:root SUID to work
 find /home/node/.cache/ms-playwright -name "chrome_sandbox" -exec chown root:root {} \; -exec chmod 4755 {} \; 2>/dev/null || true
 
-export HOME=/home/node
-
 drop() {
     exec setpriv --reuid="${USER_ID}" --regid="${USER_GROUP}" --init-groups "$@"
 }
-
-# === Auto-start OpenChamber (Web UI) in the background as node user ===
-if [ -n "${OPENCHAMBER_UI_PASSWORD}" ]; then
-    setpriv --reuid="${USER_ID}" --regid="${USER_GROUP}" --init-groups \
-        openchamber --ui-password "${OPENCHAMBER_UI_PASSWORD}" >/tmp/openchamber.log 2>&1 &
-fi
 
 # === Auto-start OpenCode server (fixed port 4096) ===
 setpriv --reuid="${USER_ID}" --regid="${USER_GROUP}" --init-groups \

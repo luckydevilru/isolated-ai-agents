@@ -2,9 +2,10 @@
 
 ## Environment
 - Isolated Docker container (Debian 12, root)
-- Pre-installed: Node 22, Python 3.11, PHP 8.4, Go, GCC
+- Pre-installed: Node 22, Python 3.11, PHP 8.4 + Xdebug, Go, GCC
 - Working directory: /var/www/ (mounted from host)
 - Package managers: npm, yarn, composer, pip, go
+- Xdebug: mode=coverage, start_with_request=trigger (cli conf.d 99-xdebug-coverage.ini)
 
 ## Auto-setup rules
 When a command or tool is missing:

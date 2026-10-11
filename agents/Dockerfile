@@ -16,7 +16,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
         php8.4-cli php8.4-mbstring php8.4-xml php8.4-curl \
         php8.4-mysql php8.4-zip php8.4-intl php8.4-gd php8.4-sqlite3 \
+        php8.4-xdebug \
     && update-alternatives --set php /usr/bin/php8.4 \
+    && printf '%s\n' \
+        'xdebug.mode=coverage' \
+        'xdebug.start_with_request=trigger' \
+        > /etc/php/8.4/cli/conf.d/99-xdebug-coverage.ini \
     && curl -fsSL https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer \
     && rm -rf /var/lib/apt/lists/*
 
@@ -29,22 +34,28 @@ RUN curl -fsSL https://go.dev/dl/go1.24.5.linux-amd64.tar.gz | tar -C /usr/local
 ENV PATH=$PATH:/usr/local/go/bin
 
 # === Opencode ===
-RUN curl -fsSL https://opencode.ai/install | HOME=/tmp bash \
-    && mv /tmp/.opencode /usr/local/lib/opencode \
-    && ln -s /usr/local/lib/opencode/bin/opencode /usr/local/bin/opencode \
-    && chown -R node:node /usr/local/lib/opencode \
-    && chmod -R u+rwX /usr/local/lib/opencode \
-    && rm -rf /tmp/.opencode
-
-# === OpenChamber (Web UI for OpenCode) ===
-# Always install the latest published @openchamber/web.
-# CAUTION: @openchamber/web 1.24.0 is currently broken on npm (depends on the
-# absent @openchamber/sdk@1.23.1), so a rebuild would fail with ETARGET — only
-# rebuild once a fixed release is published.
-# The upgrade-timeout patch (../patch-openchamber.js) is a ONE-TIME MANUAL fix
-# for @openchamber/web <= 1.24.0 and is deliberately NOT applied here — see
-# README for the apply/status/revert commands.
-RUN npm install -g @openchamber/web
+# Стандартная установка официальным скриптом в $HOME/.opencode/bin — тот же
+# путь, куда пишет `opencode upgrade`. Это критично: Installation.method()
+# определяет способ обновления по process.execPath и возвращает "curl" только
+# если тот содержит ".opencode/bin" (или ".local/bin"), иначе — "unknown" и
+# `opencode upgrade` падает с "Unknown installation method".
+# Старый вариант (перенос в /usr/local/lib/opencode + симлинк) давал метод
+# "unknown", а форс --method curl создавал вторую копию в ~/.opencode, на
+# которую /usr/local/bin не переключался — в контейнере жили две разные версии.
+# Ставим от node (не от root), чтобы скрипт не оставил root-файлы в $HOME.
+USER node
+RUN curl -fsSL https://opencode.ai/install | HOME=/home/node bash
+USER root
+# Симлинк: /usr/local/bin входит в стандартный PATH (shell-ы с PATH из
+# /etc/profile, `docker exec` и т.п.), но ведёт на тот же файл.
+RUN ln -sf /home/node/.opencode/bin/opencode /usr/local/bin/opencode
+# PATH первым содержит каталог opencode — так его видят все процессы
+# контейнера: `opencode serve` из entrypoint, `docker exec ... opencode`.
+# Если у существующего тома вдруг нет бинарника, его доставит entrypoint.
+ENV PATH=/home/node/.opencode/bin:$PATH
+# ВАЖНО: /home/node/.opencode — named-volume (agent-opencode), содержимое
+# образа копируется в неё только при первом создании тома; дальше бинарник
+# обновляется на месте через `opencode upgrade` (см. docker-entrypoint.sh).
 
 # === Рабочие директории ===
 RUN mkdir -p /data/agents/logs /data/projects /workspace
@@ -53,6 +64,9 @@ RUN mkdir -p /data/agents/logs /data/projects /workspace
 RUN npx -y playwright install --with-deps chromium
 
 # === Entrypoint: чинит права $HOME-томов и переключается на node (uid 1000) ===
+# Патч web-UI (вложение xlsx/docx/… в чат) — применяется entrypoint'ом на каждом
+# старте контейнера, т.к. `opencode upgrade` перезаписывает бинарник.
+COPY patch-opencode-upload.js /usr/local/bin/patch-opencode-upload.js
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

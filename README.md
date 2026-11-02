@@ -60,6 +60,19 @@ Entrypoint автоматически поднимает `opencode serve` (API, 
 docker exec -it -u node ai-agents opencode web --port 3000
 ```
 
+### Пароль web-UI / API
+
+Пароль задаётся в `.env` и передаётся контейнеру в `docker-compose.yml`:
+
+```dotenv
+OPENCODE_SERVER_PASSWORD=ваш-пароль
+```
+
+> Важно: `docker compose restart` **не перечитывает** `.env` — после изменения
+> пароля или API-ключей нужно пересоздать контейнер: `docker compose up -d`.
+> Без пароля старый `opencode serve` работает незащищённым, а v2 генерирует
+> случайный пароль и печатает его в лог.
+
 ### Вложение Excel/Word в чат (патч web-UI)
 
 Веб-UI opencode фильтрует вложения белым списком (картинки/PDF/текст) —

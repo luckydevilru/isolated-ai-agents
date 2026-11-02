@@ -65,8 +65,32 @@ drop() {
 }
 
 # === Auto-start OpenCode server (fixed port 4096) ===
-setpriv --reuid="${USER_ID}" --regid="${USER_GROUP}" --init-groups \
-    opencode serve >/tmp/opencode-serve.log 2>&1 &
+
+# Путь к файлу .env внутри контейнера (можно переопределить OPENCODE_ENV_FILE).
+ENV_FILE="${OPENCODE_ENV_FILE:-/home/node/.env}"
+
+if [ -f "$ENV_FILE" ]; then
+    echo "Loading environment variables from $ENV_FILE" >&2
+    # set -a корректно экспортирует значения с пробелами/спецсимволами,
+    # в отличие от `export $(grep ... | xargs)`.
+    set -a
+    . "$ENV_FILE"
+    set +a
+fi
+
+# OpenCode v2 читает OPENCODE_PASSWORD как приоритетный fallback. Чтобы не
+# было двух разных паролей, при наличии канонического OPENCODE_SERVER_PASSWORD
+# убираем устаревший OPENCODE_PASSWORD.
+if [ -n "${OPENCODE_SERVER_PASSWORD:-}" ]; then
+    unset OPENCODE_PASSWORD
+fi
+
+if [ -z "${OPENCODE_SERVER_PASSWORD:-}" ]; then
+    echo "WARNING: OPENCODE_SERVER_PASSWORD is not set — web UI will be unsecured" >&2
+fi
+
+exec setpriv --reuid="${USER_ID}" --regid="${USER_GROUP}" --init-groups \
+    opencode serve
 
 # === Default: keep the container alive as the unprivileged user ===
 if [ "$#" -eq 0 ]; then

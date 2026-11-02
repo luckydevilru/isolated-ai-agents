@@ -25,6 +25,9 @@ services:
     environment:
       - OPENCLAW_API_KEY=${OPENCLAW_API_KEY}
       - OPENCODE_API_KEY=${OPENCODE_API_KEY}
+      # Пароль web-UI/API `opencode serve`. Именно это имя читает OpenCode
+      # (OPENCODE_PASSWORD — устаревший fallback, при наличии обоих он выигрывает).
+      - OPENCODE_SERVER_PASSWORD=${OPENCODE_SERVER_PASSWORD}
       - HOME=/home/node
 
 volumes:

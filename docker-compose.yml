@@ -21,6 +21,8 @@ services:
       - /run/media/iboss/udata/dev/php/bxapps:/var/www/bxapps
       - /run/media/iboss/udata/dev/php/line24:/var/www/line24
       - /run/media/iboss/udata/dev/docker/:/var/www/docker
+      - /run/media/iboss/udata/dev/docker/ai/.local:/home/node/.local
+      - /run/media/iboss/udata/dev/docker/ai/.opencode:/home/node/.opencode
       - ./AGENTS.md:/var/www/AGENTS.md
     environment:
       - OPENCLAW_API_KEY=${OPENCLAW_API_KEY}

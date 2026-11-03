@@ -44,7 +44,7 @@ ENV PATH=$PATH:/usr/local/go/bin
 # которую /usr/local/bin не переключался — в контейнере жили две разные версии.
 # Ставим от node (не от root), чтобы скрипт не оставил root-файлы в $HOME.
 USER node
-RUN curl -fsSL https://opencode.ai/install | HOME=/home/node bash
+RUN curl -fsSL https://opencode.ai/v2/install | HOME=/home/node bash
 USER root
 # Симлинк: /usr/local/bin входит в стандартный PATH (shell-ы с PATH из
 # /etc/profile, `docker exec` и т.п.), но ведёт на тот же файл.

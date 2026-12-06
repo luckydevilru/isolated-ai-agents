@@ -1,7 +1,13 @@
 services:
   agents:
-    build: ./agents
+    build:
+      context: ./agents
+      network: host
+    pull_policy: build
     container_name: ai-agents
+    # opencode serve теперь PID 1 контейнера: если он упадёт, контейнер
+    # перезапустится сам и web-UI снова поднимется с теми же данными.
+    restart: unless-stopped
     network_mode: "host"
     # Стартуем от root, чтобы entrypoint починил владельца root-заселённых
     # $HOME-томов, затем сам переключается на node (uid 1000 = iboss на хосте).
@@ -12,7 +18,6 @@ services:
     volumes:
       - agent-data:/data/agents
       - agent-config:/home/node/.config
-      - agent-opencode:/home/node/.opencode
       - agent-playwright:/home/node/.cache/ms-playwright
       - /run/media/iboss/udata/dev/laravel/lotmonitor.loc:/var/www/lotmonitor.loc
       - /run/media/iboss/udata/dev/laravel/chatter.loc:/var/www/chatter.loc
@@ -21,6 +26,8 @@ services:
       - /run/media/iboss/udata/dev/php/bxapps:/var/www/bxapps
       - /run/media/iboss/udata/dev/php/line24:/var/www/line24
       - /run/media/iboss/udata/dev/docker/:/var/www/docker
+      - /run/media/iboss/udata/dev/linux/:/var/www/linux
+      - /run/media/iboss/udata/dev/python/finviz:/var/www/finviz
       - /run/media/iboss/udata/dev/docker/ai/.local:/home/node/.local
       - /run/media/iboss/udata/dev/docker/ai/.opencode:/home/node/.opencode
       - ./AGENTS.md:/var/www/AGENTS.md

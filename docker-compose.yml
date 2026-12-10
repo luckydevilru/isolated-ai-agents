@@ -27,6 +27,7 @@ services:
       - /run/media/iboss/udata/dev/php/line24:/var/www/line24
       - /run/media/iboss/udata/dev/docker/:/var/www/docker
       - /run/media/iboss/udata/dev/linux/:/var/www/linux
+      - /run/media/iboss/udata/dev/rust/:/var/www/rust
       - /run/media/iboss/udata/dev/python/finviz:/var/www/finviz
       - /run/media/iboss/udata/dev/docker/ai/.local:/home/node/.local
       - /run/media/iboss/udata/dev/docker/ai/.opencode:/home/node/.opencode

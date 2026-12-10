@@ -2,9 +2,10 @@
 
 ## Environment
 - Isolated Docker container (Debian 12, root)
-- Pre-installed: Node 22, Python 3.11, PHP 8.4 + Xdebug, Go, GCC
+- Pre-installed: Node 22, Python 3.11, PHP 8.4 + Xdebug, Go, Rust (rustup), GCC
 - Working directory: /var/www/ (mounted from host)
-- Package managers: npm, yarn, composer, pip, go
+- Package managers: npm, yarn, composer, pip, go, cargo
+- Rust: toolchain в /usr/local/rustup, `CARGO_HOME=/usr/local/cargo` — оба в PATH и принадлежат node
 - Xdebug: mode=coverage, start_with_request=trigger (cli conf.d 99-xdebug-coverage.ini)
 
 ## Auto-setup rules

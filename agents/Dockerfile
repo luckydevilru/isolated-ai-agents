@@ -33,6 +33,28 @@ RUN pip3 install --break-system-packages \
 RUN curl -fsSL https://go.dev/dl/go1.24.5.linux-amd64.tar.gz | tar -C /usr/local -xz
 ENV PATH=$PATH:/usr/local/go/bin
 
+# === Rust ===
+# rustup, а не rustc из apt: в bookworm он древний (1.63), а большинство
+# актуальных крейтов требуют куда более нового. Ставим в /usr/local, а не в
+# $HOME, — так rust доступны и root (entrypoint стартует от root, `docker exec`
+# по умолчанию тоже), и node. Поэтому каталоги отдаём node: cargo install /
+# rustup update пишут в CARGO_HOME и RUSTUP_HOME и под root работать не должны.
+# --no-modify-path: путь задаём через ENV ниже, иначе rustup прописал бы его
+# только в ~/.profile, который неинтерактивные шеллы не читают.
+# RUST_VERSION=stable по умолчанию, но версию можно зафиксировать при сборке:
+#   docker build --build-arg RUST_VERSION=1.83.0 ...
+ARG RUST_VERSION=stable
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH
+# rust-analyzer (LSP) в профиль default не входит, но без него нет
+# автодополнения/переименования/диагностики — ставим отдельным компонентом.
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+        | sh -s -- -y --default-toolchain $RUST_VERSION --profile default --no-modify-path \
+    && rustup component add rust-analyzer \
+    && chown -R node:node /usr/local/rustup /usr/local/cargo \
+    && rm -rf /usr/local/rustup/tmp /usr/local/rustup/downloads
+
 # === Opencode ===
 # Стандартная установка официальным скриптом в $HOME/.opencode/bin — тот же
 # путь, куда пишет `opencode upgrade`. Это критично: Installation.method()

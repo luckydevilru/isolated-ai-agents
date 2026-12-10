@@ -29,7 +29,22 @@ Docker-окружение для запуска AI-агентов (OpenCode) с 
 | Python | 3.11 |
 | PHP | 8.4 + Composer (Sury) + Xdebug |
 | Go | 1.24.5 |
+| Rust | stable (rustup) + rustfmt, clippy, rust-analyzer |
 | OpenCode | latest |
+
+### Rust (rustup)
+
+Ставится через `rustup` в `/usr/local` (не в `$HOME`), поэтому доступен и `root`,
+и `node`. Каталоги: тулчейн — `/usr/local/rustup`, крейты и бинарники `cargo install`
+— `/usr/local/cargo` (оба принадлежат `node`, чтобы без root работали
+`cargo install` и `rustup update`). `PATH` задан через `ENV` в образе, потому что
+неинтерактивные шеллы не читают `~/.bashrc`/`~/.profile`.
+
+Версию можно зафиксировать при сборке (по умолчанию `stable`):
+
+```bash
+docker compose build --build-arg RUST_VERSION=1.83.0
+```
 
 ### Xdebug (покрытие кода)
 
